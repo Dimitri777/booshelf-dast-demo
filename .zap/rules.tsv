@@ -1,0 +1,4 @@
+# Формат: <id>	<threshold>	<newvalue>	<url>
+# Здесь можно подавлять/понижать конкретные предупреждения ZAP.
+# Пример:
+# 10021	WARN	IGNORE	http://localhost:5000/health

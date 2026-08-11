@@ -1,0 +1,87 @@
+name: DAST Scan
+
+# Этот workflow можно:
+#   1) вызвать из другого workflow как переиспользуемый шаг (workflow_call) —
+#      см. .github/workflows/ci.yml, где он запускается ПЕРЕД сборкой;
+#   2) запустить вручную/отдельно в любой момент через вкладку Actions
+#      (workflow_dispatch) — независимо от сборки.
+on:
+  workflow_call:
+    inputs:
+      scan_type:
+        description: "baseline (быстрый) или full (полный, дольше)"
+        type: string
+        default: "baseline"
+  workflow_dispatch:
+    inputs:
+      scan_type:
+        description: "Тип DAST-скана"
+        type: choice
+        options:
+          - baseline
+          - full
+        default: baseline
+
+jobs:
+  dast:
+    name: OWASP ZAP scan (${{ inputs.scan_type }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write # нужно action-baseline/action-full-scan, чтобы при желании открыть issue
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install app dependencies
+        run: pip install -r requirements.txt
+
+      - name: Start target application
+        run: |
+          nohup python -m app.app > app.log 2>&1 &
+          echo "Ждём, пока приложение поднимется..."
+          for i in $(seq 1 15); do
+            curl -fs http://localhost:5000/health && break
+            sleep 1
+          done
+
+      - name: Run ZAP Baseline Scan
+        if: ${{ inputs.scan_type == 'baseline' }}
+        uses: zaproxy/action-baseline@v0.13.0
+        with:
+          target: "http://localhost:5000"
+          rules_file_name: ".zap/rules.tsv"
+          cmd_options: "-a"
+          fail_action: true
+
+      - name: Run ZAP Full Scan
+        if: ${{ inputs.scan_type == 'full' }}
+        uses: zaproxy/action-full-scan@v0.10.0
+        with:
+          target: "http://localhost:5000"
+          rules_file_name: ".zap/rules.tsv"
+          cmd_options: "-a"
+          fail_action: true
+
+      - name: Upload application log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-log-${{ inputs.scan_type }}
+          path: app.log
+
+      - name: Upload ZAP report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-report-${{ inputs.scan_type }}
+          path: |
+            report_html.html
+            report_json.json
+            report_md.md
+          if-no-files-found: ignore

@@ -1,0 +1,76 @@
+name: CI Pipeline
+
+# Запускается автоматически на push/PR в main, а также вручную
+# (кнопка "Run workflow" во вкладке Actions на GitHub).
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      scan_type:
+        description: "Тип DAST-скана перед сборкой"
+        type: choice
+        options:
+          - baseline
+          - full
+        default: baseline
+
+jobs:
+  # -----------------------------------------------------------------
+  # 1. Unit-тесты
+  # -----------------------------------------------------------------
+  unit-tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Run pytest
+        run: pytest --cov=app --cov-report=term-missing
+
+  # -----------------------------------------------------------------
+  # 2. DAST — вызывается как переиспользуемый workflow.
+  #    Идёт ПОСЛЕ unit-тестов, но ПЕРЕД сборкой (build), и является
+  #    гейтом: если находятся уязвимости выше порога, job падает и
+  #    build не запускается.
+  # -----------------------------------------------------------------
+  dast:
+    name: DAST scan (gate before build)
+    needs: unit-tests
+    uses: ./.github/workflows/dast.yml
+    with:
+      scan_type: ${{ inputs.scan_type || 'baseline' }}
+    permissions:
+      contents: read
+      issues: write
+
+  # -----------------------------------------------------------------
+  # 3. Сборка приложения — запускается ТОЛЬКО если DAST прошёл успешно
+  # -----------------------------------------------------------------
+  build:
+    name: Build Docker image
+    needs: dast
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: bookshelf-app:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Confirm build success
+        run: echo "✅ Сборка прошла успешно после успешного DAST-скана"
