@@ -29,6 +29,16 @@ class Book:
 _BOOKS: Dict[str, Book] = {}
 
 
+@app.after_request
+def set_security_headers(response):
+    """Базовые security-заголовки, закрывающие часть DAST-предупреждений
+    (X-Content-Type-Options, Cross-Origin-Resource-Policy, Cache-Control)."""
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+    response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
 @app.get("/health")
 def health():
     return jsonify({"status": "ok"}), 200

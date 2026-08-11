@@ -1,9 +1,13 @@
-# Формат: <id>	<threshold>	<newvalue>	<url>
-#
-# Эти три правила подавлены осознанно: они срабатывают только на
-# несуществующих служебных путях (robots.txt, sitemap.xml), которые
-# ZAP проверяет по умолчанию для любого сайта. Для чистого REST API
-# без веб-интерфейса это ожидаемый шум, а не уязвимость.
-10036	WARN	IGNORE	http://localhost:5000/
-10049	WARN	IGNORE	http://localhost:5000/
-90005	WARN	IGNORE	http://localhost:5000/
+# zap-baseline rule configuration file
+# Формат: <ID правила><TAB><действие: IGNORE|INFO|WARN|FAIL><TAB>(необязательный комментарий)
+# ВАЖНО: ровно 2 значимые колонки, без URL — ZAP не фильтрует по URL в этом файле.
+
+# Server leaks version info via "Server" header — этот заголовок добавляет
+# сам dev-сервер Werkzeug на низком уровне (до Flask/Response), поэтому
+# средствами кода приложения не убирается. В проде нужен другой WSGI-сервер
+# (gunicorn/uwsgi) за реверс-прокси, который эту версию не светит.
+10036	IGNORE	(Server header version leak — Werkzeug dev server only)
+
+# Sec-Fetch-Dest Header is Missing — рекомендация про Fetch Metadata,
+# не критична для чистого JSON REST API без веб-интерфейса/форм.
+90005	IGNORE	(Sec-Fetch-Dest not applicable — pure JSON API)
