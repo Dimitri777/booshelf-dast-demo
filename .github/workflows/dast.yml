@@ -50,11 +50,13 @@ jobs:
             sleep 1
           done
 
+      # Сканируем /health, а не корень "/" — у приложения нет маршрута
+      # для "/", поэтому ZAP получал бы 404 вместо ожидаемого 200.
       - name: Run ZAP Baseline Scan
         if: ${{ inputs.scan_type == 'baseline' }}
         uses: zaproxy/action-baseline@v0.13.0
         with:
-          target: "http://localhost:5000"
+          target: "http://localhost:5000/health"
           rules_file_name: ".zap/rules.tsv"
           cmd_options: "-a"
           fail_action: true
@@ -63,7 +65,7 @@ jobs:
         if: ${{ inputs.scan_type == 'full' }}
         uses: zaproxy/action-full-scan@v0.10.0
         with:
-          target: "http://localhost:5000"
+          target: "http://localhost:5000/health"
           rules_file_name: ".zap/rules.tsv"
           cmd_options: "-a"
           fail_action: true

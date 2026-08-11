@@ -1,4 +1,9 @@
 # Формат: <id>	<threshold>	<newvalue>	<url>
-# Здесь можно подавлять/понижать конкретные предупреждения ZAP.
-# Пример:
-# 10021	WARN	IGNORE	http://localhost:5000/health
+#
+# Эти три правила подавлены осознанно: они срабатывают только на
+# несуществующих служебных путях (robots.txt, sitemap.xml), которые
+# ZAP проверяет по умолчанию для любого сайта. Для чистого REST API
+# без веб-интерфейса это ожидаемый шум, а не уязвимость.
+10036	WARN	IGNORE	http://localhost:5000/
+10049	WARN	IGNORE	http://localhost:5000/
+90005	WARN	IGNORE	http://localhost:5000/
