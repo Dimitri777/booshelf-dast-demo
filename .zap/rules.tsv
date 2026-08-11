@@ -11,3 +11,9 @@
 # Sec-Fetch-Dest Header is Missing — рекомендация про Fetch Metadata,
 # не критична для чистого JSON REST API без веб-интерфейса/форм.
 90005	IGNORE	(Sec-Fetch-Dest not applicable — pure JSON API)
+
+# Non-Storable Content — срабатывает именно ПОТОМУ ЧТО мы намеренно
+# поставили Cache-Control: no-store (см. app/app.py, set_security_headers).
+# Это ожидаемое и правильное поведение для REST API с изменяемыми
+# данными, а не уязвимость — поэтому этот вариант правила 10049 подавлен.
+10049	IGNORE	(Non-Storable Content — intentional due to Cache-Control: no-store)
